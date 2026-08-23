@@ -1,55 +1,66 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="th">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Magical Checkers: Wizard Clash</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Magical Checkers: Warrior vs Mage</title>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Prompt:wght@300;500;700&display=swap');
         
+        * { box-sizing: border-box; }
+
         body {
-            margin: 0; padding: 0;
-            background: radial-gradient(circle at center, #1a1a2e 0%, #0f0f1a 100%);
+            margin: 0; padding: 10px;
+            background: radial-gradient(circle at center, #1a1a2e 0%, #05050a 100%);
             color: #e0e0e0;
             font-family: 'Prompt', sans-serif;
             display: flex; flex-direction: column; align-items: center; min-height: 100vh;
-            overflow: hidden;
+            overflow-x: hidden;
         }
 
         .header {
-            margin-top: 15px; text-align: center; text-shadow: 0 0 10px rgba(255,255,255,0.2);
+            margin-top: 10px; text-align: center; text-shadow: 0 0 10px rgba(255,255,255,0.2);
         }
-        h1 { font-family: 'Cinzel', serif; margin: 0; color: #ffcc00; font-size: 32px; letter-spacing: 2px;}
-        .subtitle { font-size: 14px; color: #88ddff; margin-bottom: 10px; }
+        h1 { font-family: 'Cinzel', serif; margin: 0; color: #ff5555; font-size: 28px; letter-spacing: 2px;}
+        .subtitle { font-size: 13px; color: #88aaff; margin-bottom: 8px; }
 
         .ui-panel {
             display: flex; justify-content: space-between; align-items: center;
-            width: 600px; margin-bottom: 15px; background: rgba(0,0,0,0.5);
-            padding: 10px 20px; border-radius: 12px; border: 1px solid #333;
-            box-sizing: border-box; box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+            width: 100%; max-width: 480px; margin-bottom: 12px; background: rgba(0,0,0,0.6);
+            padding: 10px 15px; border-radius: 12px; border: 1px solid #444;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.7);
             position: relative; z-index: 10;
         }
 
-        .turn-indicator { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: bold; }
-        .dot { width: 16px; height: 16px; border-radius: 50%; box-shadow: 0 0 10px currentColor; transition: all 0.3s;}
-        .msg { font-size: 16px; color: #fff; font-weight: 300; transition: color 0.3s; }
+        .turn-indicator { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: bold; }
+        .dot { width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 0 10px currentColor; transition: all 0.3s;}
+        .msg { font-size: 14px; color: #fff; font-weight: 300; transition: color 0.3s; }
 
         .btn {
-            background: linear-gradient(135deg, #d3a625, #990000); border: none; padding: 8px 16px;
+            background: linear-gradient(135deg, #444, #222); border: 1px solid #666; padding: 6px 12px;
             color: white; font-family: 'Prompt'; font-weight: bold; border-radius: 8px;
-            cursor: pointer; transition: all 0.2s; box-shadow: 0 0 10px rgba(211, 166, 37, 0.5);
+            cursor: pointer; transition: all 0.2s; font-size: 13px;
         }
-        .btn:hover { transform: scale(1.05); filter: brightness(1.2); }
+        .btn:hover { transform: scale(1.05); filter: brightness(1.2); box-shadow: 0 0 10px rgba(255, 255, 255, 0.3); }
 
-        .canvas-container { position: relative; }
+        .canvas-container { 
+            position: relative; 
+            width: 100%; 
+            max-width: 480px; 
+            aspect-ratio: 1 / 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
         
         #boardCanvas {
-            background: #111; border: 4px solid #333; border-radius: 8px;
-            box-shadow: 0 0 30px rgba(0, 0, 0, 0.8), 0 0 15px rgba(255, 204, 0, 0.1);
+            width: 100%;
+            height: 100%;
+            background: #111; border: 4px solid #2a2a35; border-radius: 8px;
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.9), 0 0 15px rgba(100, 100, 255, 0.1);
             cursor: pointer;
         }
 
-        /* หน้าต่างจบเกม */
         #gameOverModal {
             position: absolute; top: 0; left: 0; width: 100%; height: 100%;
             background: rgba(0, 0, 0, 0.85); border-radius: 8px;
@@ -58,32 +69,32 @@
             backdrop-filter: blur(4px);
         }
         #gameOverModal.show { opacity: 1; pointer-events: auto; }
-        .winner-title { font-family: 'Cinzel', serif; font-size: 48px; margin-bottom: 10px; text-shadow: 0 0 20px currentColor; }
-        .winner-subtitle { font-size: 20px; margin-bottom: 30px; color: #fff; }
-        .btn-large { padding: 12px 30px; font-size: 18px; }
+        .winner-title { font-family: 'Cinzel', serif; font-size: 38px; margin-bottom: 10px; text-shadow: 0 0 20px currentColor; text-align: center; }
+        .winner-subtitle { font-size: 16px; margin-bottom: 20px; color: #fff; }
+        .btn-large { padding: 10px 24px; font-size: 16px; }
     </style>
 </head>
 <body>
 
     <div class="header">
-        <h1>Wizard Clash</h1>
-        <div class="subtitle">Gryffindor vs Slytherin</div>
+        <h1>Heroes Clash</h1>
+        <div class="subtitle">Warrior vs Mage</div>
     </div>
 
     <div class="ui-panel">
         <div class="turn-indicator">
-            <div id="turnDot" class="dot" style="background: #ffcc00;"></div>
-            <span id="turnText">🦁 กริฟฟินดอร์</span>
+            <div id="turnDot" class="dot" style="background: #ff5555;"></div>
+            <span id="turnText">⚔️ นักรบดาบ</span>
         </div>
-        <div class="msg" id="statusMsg">🔮 วางแผนการเดิน...</div>
-        <button class="btn" id="resetBtn">เริ่มเกมใหม่</button>
+        <div class="msg" id="statusMsg">วางแผนการเดิน...</div>
+        <button class="btn" id="resetBtn">เริ่มใหม่</button>
     </div>
 
     <div class="canvas-container">
         <canvas id="boardCanvas" width="600" height="600"></canvas>
         <div id="gameOverModal">
-            <div id="winnerText" class="winner-title">Gryffindor Wins!</div>
-            <div class="winner-subtitle">ได้รับชัยชนะในศึกเวทมนตร์ครั้งนี้</div>
+            <div id="winnerText" class="winner-title">Warrior Wins!</div>
+            <div class="winner-subtitle">เป็นผู้ชนะในสมรภูมิครั้งนี้</div>
             <button class="btn btn-large" id="playAgainBtn">เล่นอีกครั้ง</button>
         </div>
     </div>
@@ -96,7 +107,7 @@
         const CELL_SIZE = 600 / SIZE;
 
         let board = [];
-        let currentPlayer = 1; // 1 = Gryffindor, 2 = Slytherin
+        let currentPlayer = 1; 
         let selected = null;
         let validMoves = [];
         let gameOver = false;
@@ -106,10 +117,10 @@
         let screenShake = 0; 
         let activeAnim = null; 
 
-        // 🎵 ระบบเสียงสังเคราะห์ (Web Audio API)
+        // 🎵 ระบบเสียง
         const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         
-        function playSound(type) {
+        function playSound(type, isWarrior = true) {
             if (audioCtx.state === 'suspended') audioCtx.resume();
             const osc = audioCtx.createOscillator();
             const gainNode = audioCtx.createGain();
@@ -119,35 +130,34 @@
             const now = audioCtx.currentTime;
             
             if (type === 'move') {
-                osc.type = 'sine';
-                osc.frequency.setValueAtTime(300, now);
+                osc.type = 'sine'; osc.frequency.setValueAtTime(300, now);
                 osc.frequency.exponentialRampToValueAtTime(600, now + 0.1);
-                gainNode.gain.setValueAtTime(0.2, now);
-                gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                gainNode.gain.setValueAtTime(0.2, now); gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
                 osc.start(now); osc.stop(now + 0.1);
+            } else if (type === 'charge') { 
+                osc.type = isWarrior ? 'sawtooth' : 'sine';
+                osc.frequency.setValueAtTime(isWarrior ? 100 : 300, now);
+                osc.frequency.linearRampToValueAtTime(isWarrior ? 250 : 800, now + 0.25);
+                gainNode.gain.setValueAtTime(0, now);
+                gainNode.gain.linearRampToValueAtTime(0.15, now + 0.2);
+                gainNode.gain.linearRampToValueAtTime(0, now + 0.3);
+                osc.start(now); osc.stop(now + 0.3);
             } else if (type === 'hit') {
-                osc.type = 'sawtooth';
-                osc.frequency.setValueAtTime(150, now);
+                osc.type = isWarrior ? 'square' : 'sawtooth';
+                osc.frequency.setValueAtTime(isWarrior ? 150 : 250, now);
                 osc.frequency.exponentialRampToValueAtTime(40, now + 0.2);
-                gainNode.gain.setValueAtTime(0.4, now);
-                gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+                gainNode.gain.setValueAtTime(0.4, now); gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
                 osc.start(now); osc.stop(now + 0.2);
             } else if (type === 'promote') {
-                osc.type = 'triangle';
-                osc.frequency.setValueAtTime(400, now);
-                osc.frequency.setValueAtTime(600, now + 0.1);
-                osc.frequency.setValueAtTime(800, now + 0.2);
-                gainNode.gain.setValueAtTime(0.3, now);
-                gainNode.gain.linearRampToValueAtTime(0, now + 0.4);
+                osc.type = 'square'; osc.frequency.setValueAtTime(400, now);
+                osc.frequency.setValueAtTime(600, now + 0.1); osc.frequency.setValueAtTime(800, now + 0.2);
+                gainNode.gain.setValueAtTime(0.2, now); gainNode.gain.linearRampToValueAtTime(0, now + 0.4);
                 osc.start(now); osc.stop(now + 0.4);
             } else if (type === 'win') {
-                osc.type = 'square';
-                osc.frequency.setValueAtTime(440, now); // A4
-                osc.frequency.setValueAtTime(554.37, now + 0.15); // C#5
-                osc.frequency.setValueAtTime(659.25, now + 0.3); // E5
-                osc.frequency.setValueAtTime(880, now + 0.45); // A5
-                gainNode.gain.setValueAtTime(0.2, now);
-                gainNode.gain.linearRampToValueAtTime(0, now + 1.5);
+                osc.type = 'triangle'; osc.frequency.setValueAtTime(440, now); 
+                osc.frequency.setValueAtTime(554.37, now + 0.15); osc.frequency.setValueAtTime(659.25, now + 0.3); 
+                osc.frequency.setValueAtTime(880, now + 0.45); 
+                gainNode.gain.setValueAtTime(0.3, now); gainNode.gain.linearRampToValueAtTime(0, now + 1.5);
                 osc.start(now); osc.stop(now + 1.5);
             }
         }
@@ -157,26 +167,24 @@
             for (let r = 0; r < SIZE; r++) {
                 for (let c = 0; c < SIZE; c++) {
                     if ((r + c) % 2 === 1) {
-                        if (r < 3) board[r][c] = 2; // Slytherin
-                        else if (r > 4) board[r][c] = 1; // Gryffindor
+                        if (r < 2) board[r][c] = 2; // จอมเวทย์ 2 แถว (8 ตัว)
+                        else if (r > 5) board[r][c] = 1; // นักรบดาบ 2 แถว (8 ตัว)
                     }
                 }
             }
             currentPlayer = 1; selected = null; validMoves = []; gameOver = false;
             particles = []; activeAnim = null; screenShake = 0;
-            
             document.getElementById('gameOverModal').classList.remove('show');
-            document.getElementById('statusMsg').innerText = '🔮 วางแผนการเดิน...';
+            document.getElementById('statusMsg').innerText = 'วางแผนการเดิน...';
             document.getElementById('statusMsg').style.color = '#fff';
             updateTurnDisplay();
         }
 
         function updateTurnDisplay() {
-            const isG = currentPlayer === 1;
-            document.getElementById('turnDot').style.background = isG ? '#ffcc00' : '#2ecc71';
-            document.getElementById('turnDot').style.color = isG ? '#ffcc00' : '#2ecc71';
-            document.getElementById('turnText').innerText = isG ? '🦁 กริฟฟินดอร์' : '🐍 สลิธีริน';
-            document.getElementById('turnText').style.color = isG ? '#ffcc00' : '#2ecc71';
+            const isW = currentPlayer === 1;
+            document.getElementById('turnDot').style.background = isW ? '#ff5555' : '#4488ff';
+            document.getElementById('turnText').innerText = isW ? '⚔️ นักรบดาบ' : '🔮 จอมเวทย์';
+            document.getElementById('turnText').style.color = isW ? '#ff5555' : '#4488ff';
         }
 
         function getPlayerID(pieceVal) {
@@ -209,9 +217,7 @@
                                 captures.push({ row: landR, col: landC, isCapture: true, captureRow: r, captureCol: c });
                             }
                             break; 
-                        } else {
-                            break; 
-                        }
+                        } else { break; }
                         r += dr; c += dc;
                     }
                 } else {
@@ -240,11 +246,8 @@
             return false;
         }
 
-        // เช็คผู้ชนะ
         function checkWinCondition() {
-            let p1Pieces = 0, p2Pieces = 0;
-            let p1Moves = 0, p2Moves = 0;
-
+            let p1Pieces = 0, p2Pieces = 0; let p1Moves = 0, p2Moves = 0;
             for (let r = 0; r < SIZE; r++) {
                 for (let c = 0; c < SIZE; c++) {
                     const player = getPlayerID(board[r][c]);
@@ -262,30 +265,22 @@
             else if (p2Pieces === 0 || (currentPlayer === 2 && p2Moves === 0 && !hasMandatoryCapture(2))) winner = 1;
 
             if (winner !== 0) {
-                gameOver = true;
-                playSound('win');
+                gameOver = true; playSound('win');
                 const modal = document.getElementById('gameOverModal');
                 const title = document.getElementById('winnerText');
                 
-                if (winner === 1) {
-                    title.innerText = "🦁 กริฟฟินดอร์ ชนะ!";
-                    title.style.color = "#ffcc00";
-                } else {
-                    title.innerText = "🐍 สลิธีริน ชนะ!";
-                    title.style.color = "#2ecc71";
-                }
+                title.innerText = winner === 1 ? "⚔️ นักรบดาบ ชนะ!" : "🔮 จอมเวทย์ ชนะ!";
+                title.style.color = winner === 1 ? "#ff5555" : "#4488ff";
                 modal.classList.add('show');
                 
-                // จุดพลุฉลอง
                 for(let i=0; i<5; i++) {
-                    setTimeout(() => createFireworks(canvas.width/2 + (Math.random()-0.5)*300, canvas.height/2 + (Math.random()-0.5)*300, winner === 1 ? '#ffcc00' : '#2ecc71'), i * 300);
+                    setTimeout(() => createFireworks(canvas.width/2 + (Math.random()-0.5)*300, canvas.height/2 + (Math.random()-0.5)*300, winner === 1 ? '#ff5555' : '#4488ff'), i * 300);
                 }
             }
         }
 
-        // ✨ เอฟเฟกต์เวทมนตร์ต่างๆ
         function createFireworks(cx, cy, color) {
-            playSound('hit');
+            playSound('hit', color === '#ff5555');
             for(let i = 0; i < 80; i++) {
                 const angle = Math.random() * 2 * Math.PI;
                 const speed = 2 + Math.random() * 12;
@@ -297,25 +292,15 @@
             }
         }
 
-        function createSpellSpark(cx, cy, color, count = 40) {
-            for(let i = 0; i < count; i++) {
+        function createImpactSpark(cx, cy, color, isSlash = false) {
+            for(let i = 0; i < 50; i++) {
                 const angle = Math.random() * 2 * Math.PI;
-                const speed = 2 + Math.random() * 10;
+                const speed = 2 + Math.random() * 12;
                 particles.push({
                     x: cx, y: cy, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, 
-                    size: 1 + Math.random() * 5, alpha: 1, life: 1, maxLife: 0.6 + Math.random(),
-                    color: color, gravity: 0.15, type: 'magic'
-                });
-            }
-        }
-
-        function createPromotionEffect(cx, cy) {
-            for (let i = 0; i < 50; i++) {
-                particles.push({
-                    x: cx + (Math.random()-0.5)*40, y: cy + (Math.random()-0.5)*40,
-                    vx: (Math.random()-0.5)*2, vy: -2 - Math.random() * 6,
-                    size: 3 + Math.random() * 4, alpha: 1, life: 1, maxLife: 2,
-                    color: '#ffffff', gravity: -0.05, type: 'star'
+                    size: isSlash ? 2 + Math.random()*2 : 1 + Math.random()*5, 
+                    alpha: 1, life: 1, maxLife: 0.6 + Math.random(),
+                    color: color, gravity: isSlash ? 0.3 : 0.1, type: isSlash ? 'slash' : 'magic'
                 });
             }
         }
@@ -323,13 +308,9 @@
         function updateParticles() {
             for (let i = particles.length - 1; i >= 0; i--) {
                 const p = particles[i];
-                if (p.type === 'ring') {
-                    p.size += 8; 
-                    p.life -= 0.05;
-                } else {
-                    p.x += p.vx; p.y += p.vy; p.vy += p.gravity;
-                    p.life -= 0.02; 
-                }
+                if (p.type === 'ring') { p.size += 8; p.life -= 0.05; } 
+                else if (p.type === 'slash') { p.x += p.vx; p.y += p.vy; p.vy += p.gravity; p.size *= 0.9; p.life -= 0.03; } 
+                else { p.x += p.vx; p.y += p.vy; p.vy += p.gravity; p.life -= 0.02; }
                 p.alpha = Math.max(0, p.life / p.maxLife);
                 if (p.life <= 0) particles.splice(i, 1);
             }
@@ -340,8 +321,10 @@
             if (gameOver || activeAnim) return; 
 
             const rect = canvas.getBoundingClientRect();
-            const col = Math.floor((e.clientX - rect.left) / (rect.width / SIZE));
-            const row = Math.floor((e.clientY - rect.top) / (rect.height / SIZE));
+            const scaleX = canvas.width / rect.width;
+            const scaleY = canvas.height / rect.height;
+            const col = Math.floor(((e.clientX - rect.left) * scaleX) / CELL_SIZE);
+            const row = Math.floor(((e.clientY - rect.top) * scaleY) / CELL_SIZE);
 
             if (selected) {
                 const moveTarget = validMoves.find(m => m.row === row && m.col === col);
@@ -351,19 +334,16 @@
                         from: { r: selected.row, c: selected.col }, to: { r: row, c: col },
                         isCapture: moveTarget.isCapture,
                         captureTarget: moveTarget.isCapture ? { r: moveTarget.captureRow, c: moveTarget.captureCol } : null,
-                        progress: 0
+                        progress: 0, chargeTriggered: false, hitTriggered: false
                     };
                     board[selected.row][selected.col] = 0;
-                    selected = null; validMoves = [];
-                    playSound('move');
+                    selected = null; validMoves = []; playSound('move');
                     return;
                 }
             }
             if (getPlayerID(board[row][col]) === currentPlayer) {
                 const { moves, captures } = getLegalMoves(row, col);
                 const mandatory = hasMandatoryCapture(currentPlayer);
-                
-                // ถ้าไฟท์บังคับกิน ห้ามเลือกตัวที่เดินธรรมดา
                 if (mandatory && captures.length === 0) return;
 
                 let available = mandatory ? captures : [...moves, ...captures];
@@ -374,89 +354,141 @@
             }
         });
 
-        function drawWizard(x, y, pieceValue, isMoving = false, attackProgress = 0) {
+        function drawPiece(x, y, pieceValue, isMoving = false, attackPhase = 0) {
             ctx.save();
             const s = 0.8; 
             const t = animationTime;
             const phase = (x * 0.013 + y * 0.009);
-            
+            const isWarrior = (pieceValue === 1 || pieceValue === 3);
             const isKing = (pieceValue === 3 || pieceValue === 4); 
-            const breathe = isMoving ? 0 : Math.sin(t * 3 + phase); 
-            const floatY = isKing ? Math.sin(t * 4 + phase) * 5 - 10 : Math.sin(t * 2.5 + phase) * 1.5; 
-            const flutter = Math.sin(t * 5.0 + phase) * 3; 
             
-            const isGryffindor = (pieceValue === 1 || pieceValue === 3);
-
+            const breathe = isMoving ? 0 : Math.sin(t * 4 + phase); 
+            const floatY = (isKing || !isWarrior) ? Math.sin(t * 3 + phase) * 3 - 5 : 0; 
+            const flutter = Math.sin(t * 6.0 + phase) * 4; 
+            
             let lungeX = 0; let lungeY = 0;
-            if (attackProgress > 0) {
-                lungeX = Math.sin(attackProgress * Math.PI) * 12 * (isGryffindor ? -1 : 1); 
-                lungeY = Math.sin(attackProgress * Math.PI) * -12;
+            if (attackPhase !== 0) {
+                const dir = isWarrior ? -1 : 1; 
+                if (attackPhase > 0) {
+                    lungeX = attackPhase * 20 * dir; 
+                    lungeY = attackPhase * -15; 
+                } else if (attackPhase < 0) {
+                    lungeX = (-attackPhase) * -8 * dir; 
+                    lungeY = (-attackPhase) * -5;
+                }
             }
             
             ctx.translate(x + lungeX, y + floatY + lungeY);
             ctx.scale(1 + breathe * 0.01, 1 - breathe * 0.01);
 
-            ctx.globalAlpha = isKing ? 0.2 : 0.35; 
+            ctx.globalAlpha = (isKing || !isWarrior) ? 0.2 : 0.4; 
             ctx.fillStyle = '#000'; ctx.beginPath();
             ctx.ellipse(0, 30*s - floatY, (22 + breathe*2)*s, 6*s, 0, 0, Math.PI*2); ctx.fill(); ctx.globalAlpha = 1;
 
-            const primaryColor = isGryffindor ? '#740001' : '#1a472a'; 
-            const trimColor = isGryffindor ? '#d3a625' : '#aaaaaa';    
+            if (isWarrior) {
+                if (isKing) {
+                    ctx.shadowBlur = 20; ctx.shadowColor = '#f1c40f';
+                    ctx.fillStyle = '#f1c40f'; ctx.globalAlpha = 0.2 + Math.sin(t*8)*0.1;
+                    ctx.beginPath(); ctx.arc(0, 5*s, 35*s, 0, Math.PI*2); ctx.fill();
+                    ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+                }
 
-            if (isKing) {
-                ctx.shadowBlur = 20; ctx.shadowColor = trimColor;
-                ctx.fillStyle = trimColor; ctx.globalAlpha = 0.2 + Math.sin(t*8)*0.1;
-                ctx.beginPath(); ctx.arc(0, 0, 35*s, 0, Math.PI*2); ctx.fill();
-                ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+                ctx.fillStyle = '#c0392b'; 
+                ctx.beginPath(); ctx.moveTo(-10*s, -10*s);
+                ctx.lineTo(-25*s + flutter, 25*s); ctx.lineTo(25*s - flutter, 25*s);
+                ctx.lineTo(10*s, -10*s); ctx.fill();
 
-                ctx.strokeStyle = '#5c4033'; ctx.lineWidth = 4*s; ctx.lineCap = 'round';
-                ctx.beginPath(); ctx.moveTo(-25*s, 15*s); ctx.lineTo(35*s, 0); ctx.stroke();
-                ctx.fillStyle = '#d4a373'; ctx.beginPath();
-                ctx.moveTo(-20*s, 13*s); ctx.lineTo(-40*s + flutter, 25*s); ctx.lineTo(-40*s - flutter, 5*s); ctx.fill();
-            }
+                ctx.fillStyle = isKing ? '#d4af37' : '#95a5a6'; 
+                ctx.fillRect(-12*s, -5*s, 24*s, 25*s);
+                ctx.fillStyle = '#2c3e50'; ctx.fillRect(-12*s, 10*s, 24*s, 4*s);
+                ctx.fillStyle = '#7f8c8d'; ctx.fillRect(-8*s, -5*s, 16*s, 10*s);
 
-            ctx.fillStyle = primaryColor;
-            ctx.beginPath(); ctx.moveTo(0, -10*s);
-            ctx.quadraticCurveTo(-20*s + flutter, 10*s, -15*s, 30*s);
-            ctx.lineTo(15*s, 30*s);
-            ctx.quadraticCurveTo(20*s - flutter, 10*s, 0, -10*s); ctx.fill();
-            
-            ctx.strokeStyle = trimColor; ctx.lineWidth = 2*s;
-            ctx.beginPath(); ctx.moveTo(-5*s, -10*s); ctx.lineTo(0, -5*s); ctx.lineTo(5*s, -10*s); ctx.stroke();
+                ctx.fillStyle = isKing ? '#f1c40f' : '#bdc3c7'; 
+                ctx.beginPath(); ctx.arc(0, -15*s, 12*s, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle = '#111'; ctx.fillRect(-6*s, -18*s, 12*s, 4*s);
+                if(isKing) { ctx.fillStyle = '#e74c3c'; ctx.fillRect(-2*s, -24*s, 4*s, 8*s); }
 
-            ctx.fillStyle = '#ffdfc4'; 
-            ctx.beginPath(); ctx.arc(0, -18*s, 10*s, 0, Math.PI*2); ctx.fill();
-            
-            ctx.fillStyle = isGryffindor ? '#3e2723' : '#e0e0e0'; 
-            ctx.beginPath(); ctx.arc(0, -20*s, 11*s, Math.PI, 0); ctx.fill();
-            ctx.fillRect(-11*s, -20*s, 22*s, 5*s);
-
-            ctx.fillStyle = trimColor;
-            ctx.fillRect(-8*s, -10*s, 16*s, 4*s);
-            ctx.fillStyle = primaryColor;
-            ctx.fillRect(-4*s, -10*s, 4*s, 4*s); ctx.fillRect(4*s, -10*s, 4*s, 4*s);
-            ctx.fillStyle = trimColor;
-            ctx.fillRect(5*s, -10*s, 4*s, 15*s + flutter*0.5);
-
-            ctx.strokeStyle = '#3e2723'; ctx.lineWidth = 2.5*s;
-            ctx.beginPath();
-            let wandTipX = 15*s; let wandTipY = -5*s;
-            if (attackProgress > 0) {
-                wandTipX = 35*s * (isGryffindor ? -1 : 1); 
-                wandTipY = -15*s;
-                ctx.moveTo(5*s * (isGryffindor ? -1 : 1), -10*s);
-                ctx.lineTo(wandTipX, wandTipY);
+                ctx.save();
+                ctx.translate(-5*s, -2*s); 
+                let armRot = -Math.PI/6; 
+                if (attackPhase < 0) {
+                    armRot += attackPhase * (Math.PI/2.5); 
+                } else if (attackPhase > 0) {
+                    armRot -= attackPhase * (Math.PI/1.2); 
+                }
+                ctx.rotate(armRot);
                 
-                ctx.fillStyle = isGryffindor ? '#ff3333' : '#33ff33';
-                ctx.shadowBlur = 15; ctx.shadowColor = ctx.fillStyle;
-                ctx.beginPath(); ctx.arc(wandTipX, wandTipY, 4*s, 0, Math.PI*2); ctx.fill();
-                ctx.shadowBlur = 0;
-            } else {
-                ctx.moveTo(10*s, -5*s); ctx.lineTo(20*s, -15*s - flutter*0.5);
-            }
-            ctx.stroke();
+                ctx.fillStyle = isKing ? '#d4af37' : '#95a5a6'; ctx.fillRect(-4*s, 0, 8*s, 15*s); 
+                ctx.translate(0, 15*s);
+                ctx.fillStyle = '#f1c40f'; ctx.fillRect(-2*s, 0, 4*s, 8*s); 
+                ctx.fillRect(-8*s, 8*s, 16*s, 4*s); 
+                
+                ctx.fillStyle = isKing ? '#fffbe0' : '#ecf0f1'; 
+                if(isKing || attackPhase < 0) { ctx.shadowBlur = 15; ctx.shadowColor = attackPhase < 0 ? '#ff5555' : '#f1c40f'; }
+                ctx.beginPath(); ctx.moveTo(-4*s, 12*s); ctx.lineTo(4*s, 12*s); 
+                ctx.lineTo(0, isKing ? 45*s : 35*s); ctx.fill(); ctx.shadowBlur = 0;
+                ctx.restore();
 
-            if (selected && selected.row === Math.round((y - floatY - CELL_SIZE/2) / CELL_SIZE) && selected.col === Math.round((x - lungeX - CELL_SIZE/2) / CELL_SIZE)) {
+            } else {
+                if (isKing) {
+                    ctx.save(); ctx.translate(0, 25*s); ctx.scale(1, 0.3); ctx.rotate(t * 2);
+                    ctx.strokeStyle = '#00ffff'; ctx.lineWidth = 3*s; ctx.shadowBlur = 15; ctx.shadowColor = '#00ffff';
+                    ctx.beginPath(); ctx.arc(0, 0, 30*s, 0, Math.PI*2); ctx.stroke();
+                    ctx.strokeRect(-15*s, -15*s, 30*s, 30*s);
+                    ctx.rotate(Math.PI/4); ctx.strokeRect(-15*s, -15*s, 30*s, 30*s); ctx.restore();
+                }
+
+                const robeColor = isKing ? '#2980b9' : '#1f3a93';
+                const trimColor = isKing ? '#f1c40f' : '#88aaff';
+                ctx.fillStyle = robeColor; ctx.beginPath(); ctx.moveTo(0, -15*s);
+                ctx.quadraticCurveTo(-22*s + flutter, 10*s, -18*s, 28*s); ctx.lineTo(18*s, 28*s);
+                ctx.quadraticCurveTo(22*s - flutter, 10*s, 0, -15*s); ctx.fill();
+                ctx.strokeStyle = trimColor; ctx.lineWidth = 2*s;
+                ctx.beginPath(); ctx.moveTo(-6*s, -15*s); ctx.lineTo(0, -5*s); ctx.lineTo(6*s, -15*s); ctx.stroke();
+
+                ctx.fillStyle = '#ffdfc4'; ctx.beginPath(); ctx.arc(0, -18*s, 9*s, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle = '#ecf0f1'; ctx.fillRect(-9*s, -15*s, 18*s, 5*s); 
+                if(isKing) { ctx.beginPath(); ctx.moveTo(-6*s, -10*s); ctx.lineTo(6*s, -10*s); ctx.lineTo(0, 5*s); ctx.fill(); }
+
+                ctx.fillStyle = robeColor;
+                ctx.beginPath(); ctx.moveTo(-15*s, -24*s); ctx.lineTo(15*s, -24*s); ctx.lineTo(0, -45*s + flutter*0.5); ctx.fill();
+                ctx.fillRect(-20*s, -24*s, 40*s, 4*s);
+                if (isKing) { ctx.fillStyle = '#f1c40f'; ctx.beginPath(); ctx.arc(0, -35*s, 3*s, 0, Math.PI*2); ctx.fill(); }
+
+                ctx.save();
+                ctx.translate(5*s, -5*s);
+                let staffRot = Math.PI/8; 
+                let charge = 0;
+                
+                if (attackPhase < 0) {
+                    staffRot -= attackPhase * (Math.PI/3); 
+                    charge = -attackPhase; 
+                } else if (attackPhase > 0) {
+                    staffRot += attackPhase * (Math.PI/3.5); 
+                }
+                ctx.rotate(staffRot);
+                
+                ctx.fillStyle = '#5c4033'; ctx.fillRect(-2*s, -25*s, 4*s, 45*s);
+                
+                let staffTipY = -25*s;
+                ctx.fillStyle = isKing ? '#f1c40f' : '#00ffff';
+                ctx.shadowBlur = 10; ctx.shadowColor = ctx.fillStyle;
+                ctx.beginPath(); ctx.arc(0, staffTipY, isKing ? 6*s : 4*s, 0, Math.PI*2); ctx.fill();
+                
+                if (charge > 0) {
+                    ctx.fillStyle = isKing ? `rgba(241, 196, 15, ${charge})` : `rgba(0, 255, 255, ${charge})`;
+                    ctx.beginPath(); ctx.arc(0, staffTipY, (10 + charge*15)*s, 0, Math.PI*2); ctx.fill();
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath(); ctx.arc(0, staffTipY, (4 + charge*6)*s, 0, Math.PI*2); ctx.fill();
+                }
+                if (attackPhase > 0) {
+                    ctx.fillStyle = '#00ffff';
+                    ctx.beginPath(); ctx.arc(0, staffTipY - 10*s, 8*s * attackPhase, 0, Math.PI*2); ctx.fill();
+                }
+                ctx.shadowBlur = 0; ctx.restore();
+            }
+
+            if (selected && selected.row === Math.round((y - floatY - lungeY - CELL_SIZE/2) / CELL_SIZE) && selected.col === Math.round((x - lungeX - CELL_SIZE/2) / CELL_SIZE)) {
                 ctx.shadowBlur = 15; ctx.shadowColor = '#fff'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
                 ctx.beginPath(); ctx.ellipse(0, 30*s, 25*s, 8*s, 0, 0, Math.PI*2); ctx.stroke(); ctx.shadowBlur = 0;
             }
@@ -474,26 +506,23 @@
 
             for (let r = 0; r < SIZE; r++) {
                 for (let c = 0; c < SIZE; c++) {
-                    ctx.fillStyle = ((r + c) % 2 === 0) ? '#2c3e50' : '#1a252f';
+                    ctx.fillStyle = ((r + c) % 2 === 0) ? '#1e1e24' : '#0a0a10';
                     ctx.fillRect(c * CELL_SIZE, r * CELL_SIZE, CELL_SIZE, CELL_SIZE);
-                    ctx.strokeStyle = 'rgba(255,255,255,0.02)'; ctx.lineWidth = 1;
+                    ctx.strokeStyle = 'rgba(255,255,255,0.03)'; ctx.lineWidth = 1;
                     ctx.strokeRect(c * CELL_SIZE, r * CELL_SIZE, CELL_SIZE, CELL_SIZE);
                 }
             }
 
-            // ไฮไลท์เตือนหมากที่ "ต้องกิน" (บังคับ)
             const mandatory = hasMandatoryCapture(currentPlayer);
             if (mandatory && !selected && !activeAnim && !gameOver) {
                 const t = animationTime;
-                document.getElementById('statusMsg').innerText = '⚠️ ไฟท์บังคับ! ต้องโจมตี';
+                document.getElementById('statusMsg').innerText = '⚠️ ต้องโจมตีศัตรู!';
                 document.getElementById('statusMsg').style.color = '#ff5555';
-                
                 for (let r = 0; r < SIZE; r++) {
                     for (let c = 0; c < SIZE; c++) {
                         if (getPlayerID(board[r][c]) === currentPlayer && getLegalMoves(r, c).captures.length > 0) {
-                            const x = c * CELL_SIZE + CELL_SIZE/2; const y = r * CELL_SIZE + CELL_SIZE/2;
                             ctx.fillStyle = `rgba(255, 50, 50, ${0.2 + Math.abs(Math.sin(t*5))*0.3})`;
-                            ctx.beginPath(); ctx.arc(x, y, CELL_SIZE/2 - 5, 0, Math.PI*2); ctx.fill();
+                            ctx.beginPath(); ctx.arc(c * CELL_SIZE + CELL_SIZE/2, r * CELL_SIZE + CELL_SIZE/2, CELL_SIZE/2 - 5, 0, Math.PI*2); ctx.fill();
                         }
                     }
                 }
@@ -501,16 +530,15 @@
 
             for (const move of validMoves) {
                 const x = move.col * CELL_SIZE + CELL_SIZE/2; const y = move.row * CELL_SIZE + CELL_SIZE/2;
-                ctx.fillStyle = move.isCapture ? 'rgba(255, 50, 50, 0.4)' : 'rgba(255, 204, 0, 0.3)';
-                ctx.shadowBlur = 10; ctx.shadowColor = move.isCapture ? '#ff0000' : '#ffcc00';
-                ctx.beginPath(); ctx.arc(x, y, 15, 0, Math.PI*2); ctx.fill();
-                ctx.shadowBlur = 0;
+                ctx.fillStyle = move.isCapture ? 'rgba(255, 50, 50, 0.4)' : 'rgba(100, 150, 255, 0.3)';
+                ctx.shadowBlur = 10; ctx.shadowColor = move.isCapture ? '#ff0000' : '#4488ff';
+                ctx.beginPath(); ctx.arc(x, y, 15, 0, Math.PI*2); ctx.fill(); ctx.shadowBlur = 0;
             }
 
             for (let r = 0; r < SIZE; r++) {
                 for (let c = 0; c < SIZE; c++) {
                     if (board[r][c] === 0) continue;
-                    drawWizard(c * CELL_SIZE + CELL_SIZE/2, r * CELL_SIZE + CELL_SIZE/2, board[r][c]);
+                    drawPiece(c * CELL_SIZE + CELL_SIZE/2, r * CELL_SIZE + CELL_SIZE/2, board[r][c]);
                 }
             }
 
@@ -521,56 +549,65 @@
                 const startX = activeAnim.from.c * CELL_SIZE + CELL_SIZE/2, startY = activeAnim.from.r * CELL_SIZE + CELL_SIZE/2;
                 const endX = activeAnim.to.c * CELL_SIZE + CELL_SIZE/2, endY = activeAnim.to.r * CELL_SIZE + CELL_SIZE/2;
                 const currX = startX + (endX - startX) * p, currY = startY + (endY - startY) * p;
-                
+                const isWarrior = activeAnim.player === 1;
+
                 if (Math.random() > 0.4) {
                     particles.push({
                         x: currX + (Math.random()-0.5)*20, y: currY + 10 + (Math.random()-0.5)*20,
                         vx: 0, vy: Math.random() * -1 - 0.5, size: 2 + Math.random()*3,
-                        alpha: 0.8, life: 1, maxLife: 1.2,
-                        color: activeAnim.player === 1 ? '#ffcc00' : '#2ecc71', gravity: 0, type: 'trail'
+                        alpha: 0.8, life: 1, maxLife: 1.2, color: isWarrior ? '#ff5555' : '#4488ff', gravity: 0, type: 'trail'
                     });
                 }
 
-                let attackProg = activeAnim.isCapture && p > 0.3 && p < 0.7 ? (p-0.3)/0.4 : 0;
-                drawWizard(currX, currY, activeAnim.pieceValue, true, attackProg);
+                let attackPhase = 0;
+                if (activeAnim.isCapture) {
+                    if (p > 0.1 && p <= 0.35) {
+                        attackPhase = -((p - 0.1) / 0.25); 
+                        if (!activeAnim.chargeTriggered && p > 0.15) {
+                            activeAnim.chargeTriggered = true;
+                            playSound('charge', isWarrior);
+                        }
+                    } else if (p > 0.35 && p <= 0.5) {
+                        attackPhase = -1 + ((p - 0.35) / 0.15) * 2; 
+                    } else if (p > 0.5 && p <= 0.7) {
+                        attackPhase = 1 - ((p - 0.5) / 0.2); 
+                    }
+                }
+
+                drawPiece(currX, currY, activeAnim.pieceValue, true, attackPhase);
 
                 if (activeAnim.isCapture && p > 0.5 && !activeAnim.hitTriggered) {
                     activeAnim.hitTriggered = true;
                     board[activeAnim.captureTarget.r][activeAnim.captureTarget.c] = 0; 
                     
-                    let spellColor = activeAnim.player === 1 ? '#ff3333' : '#33ff33';
                     const targetX = activeAnim.captureTarget.c * CELL_SIZE + CELL_SIZE/2;
                     const targetY = activeAnim.captureTarget.r * CELL_SIZE + CELL_SIZE/2;
                     
-                    playSound('hit');
-                    createSpellSpark(targetX, targetY, spellColor, 60); 
-                    
-                    particles.push({
-                        x: targetX, y: targetY, vx: 0, vy: 0, size: 10, alpha: 1, life: 1, maxLife: 0.5,
-                        color: spellColor, gravity: 0, type: 'ring'
-                    });
+                    playSound('hit', isWarrior);
+                    if (isWarrior) {
+                        createImpactSpark(targetX, targetY, '#ffaa00', true); 
+                        particles.push({ x: targetX, y: targetY, vx: 0, vy: 0, size: 5, alpha: 1, life: 1, maxLife: 0.4, color: '#ff5555', gravity: 0, type: 'ring' });
+                    } else {
+                        createImpactSpark(targetX, targetY, '#00ffff', false);
+                        particles.push({ x: targetX, y: targetY, vx: 0, vy: 0, size: 10, alpha: 1, life: 1, maxLife: 0.5, color: '#4488ff', gravity: 0, type: 'ring' });
+                    }
 
                     screenShake = 25; 
-                    document.getElementById('statusMsg').innerText = '💥 คาถากระทบเป้าหมาย!';
+                    document.getElementById('statusMsg').innerText = isWarrior ? '💥 ฟันโดนเป้าหมาย!' : '💥 เวทมนตร์ปะทะเป้าหมาย!';
                     document.getElementById('statusMsg').style.color = '#fff';
                 }
 
                 if (p >= 1) {
-                    let finalPiece = activeAnim.pieceValue;
-                    let isPromoted = false;
-                    
-                    if (activeAnim.player === 1 && activeAnim.to.r === 0 && finalPiece === 1) {
-                        finalPiece = 3; isPromoted = true; 
-                    } else if (activeAnim.player === 2 && activeAnim.to.r === SIZE - 1 && finalPiece === 2) {
-                        finalPiece = 4; isPromoted = true; 
-                    }
+                    let finalPiece = activeAnim.pieceValue; let isPromoted = false;
+                    if (activeAnim.player === 1 && activeAnim.to.r === 0 && finalPiece === 1) { finalPiece = 3; isPromoted = true; } 
+                    else if (activeAnim.player === 2 && activeAnim.to.r === SIZE - 1 && finalPiece === 2) { finalPiece = 4; isPromoted = true; }
                     
                     board[activeAnim.to.r][activeAnim.to.c] = finalPiece;
                     
                     if (isPromoted) {
                         playSound('promote');
-                        createPromotionEffect(endX, endY);
-                        document.getElementById('statusMsg').innerText = '🧹 ได้รับไม้กวาดวิเศษ!';
+                        for(let i=0;i<50;i++) particles.push({x:endX+(Math.random()-0.5)*40,y:endY+(Math.random()-0.5)*40,vx:(Math.random()-0.5)*2,vy:-2-Math.random()*6,size:3+Math.random()*5,alpha:1,life:1,maxLife:2,color:isWarrior?'#ffdd00':'#00ffff',gravity:-0.05,type:'star'});
+                        document.getElementById('statusMsg').innerText = isWarrior ? '🛡️ อัปเกรดเป็นแม่ทัพ!' : '🪄 สำเร็จวิชาเวทย์ขั้นสูง!';
                         screenShake = 15;
                     }
                     
@@ -581,11 +618,8 @@
                     } else {
                         currentPlayer = currentPlayer === 1 ? 2 : 1;
                         updateTurnDisplay();
-                        if(!isPromoted && !activeAnim.isCapture) {
-                            document.getElementById('statusMsg').innerText = '🔮 วางแผนการเดิน...';
-                            document.getElementById('statusMsg').style.color = '#fff';
-                        }
-                        checkWinCondition(); // ตรวจสอบว่ามีผู้ชนะหรือยังเมื่อจบเทิร์น
+                        if(!isPromoted && !activeAnim.isCapture) { document.getElementById('statusMsg').innerText = 'วางแผนการเดิน...'; document.getElementById('statusMsg').style.color = '#fff'; }
+                        checkWinCondition(); 
                     }
                     activeAnim = null;
                 }
@@ -594,16 +628,14 @@
             for (const p of particles) {
                 ctx.globalAlpha = p.alpha; 
                 if (p.type === 'ring') {
-                    ctx.strokeStyle = p.color;
-                    ctx.lineWidth = 6 * p.alpha;
+                    ctx.strokeStyle = p.color; ctx.lineWidth = 6 * p.alpha;
                     ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.stroke();
+                } else if (p.type === 'slash') {
+                    ctx.fillStyle = p.color; ctx.beginPath();
+                    ctx.ellipse(p.x, p.y, p.size*3, p.size/2, Math.atan2(p.vy, p.vx), 0, Math.PI*2); ctx.fill();
                 } else {
-                    if (p.type === 'star') {
-                        ctx.shadowBlur = 15; ctx.shadowColor = p.color;
-                    }
-                    ctx.fillStyle = p.color;
-                    ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill();
-                    ctx.shadowBlur = 0;
+                    if (p.type === 'star') { ctx.shadowBlur = 15; ctx.shadowColor = p.color; }
+                    ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill(); ctx.shadowBlur = 0;
                 }
             }
             ctx.globalAlpha = 1; ctx.restore(); 
