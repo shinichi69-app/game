@@ -1,0 +1,624 @@
+﻿<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Magical Checkers: Wizard Clash</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Prompt:wght@300;500;700&display=swap');
+        
+        body {
+            margin: 0; padding: 0;
+            background: radial-gradient(circle at center, #1a1a2e 0%, #0f0f1a 100%);
+            color: #e0e0e0;
+            font-family: 'Prompt', sans-serif;
+            display: flex; flex-direction: column; align-items: center; min-height: 100vh;
+            overflow: hidden;
+        }
+
+        .header {
+            margin-top: 15px; text-align: center; text-shadow: 0 0 10px rgba(255,255,255,0.2);
+        }
+        h1 { font-family: 'Cinzel', serif; margin: 0; color: #ffcc00; font-size: 32px; letter-spacing: 2px;}
+        .subtitle { font-size: 14px; color: #88ddff; margin-bottom: 10px; }
+
+        .ui-panel {
+            display: flex; justify-content: space-between; align-items: center;
+            width: 600px; margin-bottom: 15px; background: rgba(0,0,0,0.5);
+            padding: 10px 20px; border-radius: 12px; border: 1px solid #333;
+            box-sizing: border-box; box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+            position: relative; z-index: 10;
+        }
+
+        .turn-indicator { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: bold; }
+        .dot { width: 16px; height: 16px; border-radius: 50%; box-shadow: 0 0 10px currentColor; transition: all 0.3s;}
+        .msg { font-size: 16px; color: #fff; font-weight: 300; transition: color 0.3s; }
+
+        .btn {
+            background: linear-gradient(135deg, #d3a625, #990000); border: none; padding: 8px 16px;
+            color: white; font-family: 'Prompt'; font-weight: bold; border-radius: 8px;
+            cursor: pointer; transition: all 0.2s; box-shadow: 0 0 10px rgba(211, 166, 37, 0.5);
+        }
+        .btn:hover { transform: scale(1.05); filter: brightness(1.2); }
+
+        .canvas-container { position: relative; }
+        
+        #boardCanvas {
+            background: #111; border: 4px solid #333; border-radius: 8px;
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.8), 0 0 15px rgba(255, 204, 0, 0.1);
+            cursor: pointer;
+        }
+
+        /* หน้าต่างจบเกม */
+        #gameOverModal {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.85); border-radius: 8px;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            opacity: 0; pointer-events: none; transition: opacity 0.5s; z-index: 20;
+            backdrop-filter: blur(4px);
+        }
+        #gameOverModal.show { opacity: 1; pointer-events: auto; }
+        .winner-title { font-family: 'Cinzel', serif; font-size: 48px; margin-bottom: 10px; text-shadow: 0 0 20px currentColor; }
+        .winner-subtitle { font-size: 20px; margin-bottom: 30px; color: #fff; }
+        .btn-large { padding: 12px 30px; font-size: 18px; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>Wizard Clash</h1>
+        <div class="subtitle">Gryffindor vs Slytherin</div>
+    </div>
+
+    <div class="ui-panel">
+        <div class="turn-indicator">
+            <div id="turnDot" class="dot" style="background: #ffcc00;"></div>
+            <span id="turnText">🦁 กริฟฟินดอร์</span>
+        </div>
+        <div class="msg" id="statusMsg">🔮 วางแผนการเดิน...</div>
+        <button class="btn" id="resetBtn">เริ่มเกมใหม่</button>
+    </div>
+
+    <div class="canvas-container">
+        <canvas id="boardCanvas" width="600" height="600"></canvas>
+        <div id="gameOverModal">
+            <div id="winnerText" class="winner-title">Gryffindor Wins!</div>
+            <div class="winner-subtitle">ได้รับชัยชนะในศึกเวทมนตร์ครั้งนี้</div>
+            <button class="btn btn-large" id="playAgainBtn">เล่นอีกครั้ง</button>
+        </div>
+    </div>
+
+    <script>
+    (function(){
+        const canvas = document.getElementById('boardCanvas');
+        const ctx = canvas.getContext('2d');
+        const SIZE = 8;
+        const CELL_SIZE = 600 / SIZE;
+
+        let board = [];
+        let currentPlayer = 1; // 1 = Gryffindor, 2 = Slytherin
+        let selected = null;
+        let validMoves = [];
+        let gameOver = false;
+        
+        let animationTime = 0;
+        let particles = [];
+        let screenShake = 0; 
+        let activeAnim = null; 
+
+        // 🎵 ระบบเสียงสังเคราะห์ (Web Audio API)
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playSound(type) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            const now = audioCtx.currentTime;
+            
+            if (type === 'move') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(300, now);
+                osc.frequency.exponentialRampToValueAtTime(600, now + 0.1);
+                gainNode.gain.setValueAtTime(0.2, now);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                osc.start(now); osc.stop(now + 0.1);
+            } else if (type === 'hit') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(150, now);
+                osc.frequency.exponentialRampToValueAtTime(40, now + 0.2);
+                gainNode.gain.setValueAtTime(0.4, now);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+                osc.start(now); osc.stop(now + 0.2);
+            } else if (type === 'promote') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(400, now);
+                osc.frequency.setValueAtTime(600, now + 0.1);
+                osc.frequency.setValueAtTime(800, now + 0.2);
+                gainNode.gain.setValueAtTime(0.3, now);
+                gainNode.gain.linearRampToValueAtTime(0, now + 0.4);
+                osc.start(now); osc.stop(now + 0.4);
+            } else if (type === 'win') {
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(440, now); // A4
+                osc.frequency.setValueAtTime(554.37, now + 0.15); // C#5
+                osc.frequency.setValueAtTime(659.25, now + 0.3); // E5
+                osc.frequency.setValueAtTime(880, now + 0.45); // A5
+                gainNode.gain.setValueAtTime(0.2, now);
+                gainNode.gain.linearRampToValueAtTime(0, now + 1.5);
+                osc.start(now); osc.stop(now + 1.5);
+            }
+        }
+
+        function initBoard() {
+            board = Array.from({ length: SIZE }, () => Array(SIZE).fill(0));
+            for (let r = 0; r < SIZE; r++) {
+                for (let c = 0; c < SIZE; c++) {
+                    if ((r + c) % 2 === 1) {
+                        if (r < 3) board[r][c] = 2; // Slytherin
+                        else if (r > 4) board[r][c] = 1; // Gryffindor
+                    }
+                }
+            }
+            currentPlayer = 1; selected = null; validMoves = []; gameOver = false;
+            particles = []; activeAnim = null; screenShake = 0;
+            
+            document.getElementById('gameOverModal').classList.remove('show');
+            document.getElementById('statusMsg').innerText = '🔮 วางแผนการเดิน...';
+            document.getElementById('statusMsg').style.color = '#fff';
+            updateTurnDisplay();
+        }
+
+        function updateTurnDisplay() {
+            const isG = currentPlayer === 1;
+            document.getElementById('turnDot').style.background = isG ? '#ffcc00' : '#2ecc71';
+            document.getElementById('turnDot').style.color = isG ? '#ffcc00' : '#2ecc71';
+            document.getElementById('turnText').innerText = isG ? '🦁 กริฟฟินดอร์' : '🐍 สลิธีริน';
+            document.getElementById('turnText').style.color = isG ? '#ffcc00' : '#2ecc71';
+        }
+
+        function getPlayerID(pieceVal) {
+            if (pieceVal === 1 || pieceVal === 3) return 1;
+            if (pieceVal === 2 || pieceVal === 4) return 2;
+            return 0;
+        }
+
+        function getLegalMoves(row, col) {
+            const piece = board[row][col];
+            if (piece === 0) return { moves: [], captures: [] };
+            
+            const player = getPlayerID(piece);
+            const isKing = (piece === 3 || piece === 4);
+            const moves = [], captures = [];
+            
+            const directions = isKing ? [[-1,-1], [-1,1], [1,-1], [1,1]] 
+                             : (player === 1 ? [[-1,-1], [-1,1]] : [[1,-1], [1,1]]);
+
+            for (const [dr, dc] of directions) {
+                if (isKing) {
+                    let r = row + dr, c = col + dc;
+                    while (r >= 0 && r < SIZE && c >= 0 && c < SIZE) {
+                        const currentPiece = board[r][c];
+                        if (currentPiece === 0) {
+                            moves.push({ row: r, col: c, isCapture: false });
+                        } else if (getPlayerID(currentPiece) !== player) {
+                            let landR = r + dr, landC = c + dc;
+                            if (landR >= 0 && landR < SIZE && landC >= 0 && landC < SIZE && board[landR][landC] === 0) {
+                                captures.push({ row: landR, col: landC, isCapture: true, captureRow: r, captureCol: c });
+                            }
+                            break; 
+                        } else {
+                            break; 
+                        }
+                        r += dr; c += dc;
+                    }
+                } else {
+                    const nr = row + dr, nc = col + dc;
+                    if (nr >= 0 && nr < SIZE && nc >= 0 && nc < SIZE && board[nr][nc] === 0) {
+                        moves.push({ row: nr, col: nc, isCapture: false });
+                    }
+                    const mr = row + 2*dr, mc = col + 2*dc;
+                    if (mr >= 0 && mr < SIZE && mc >= 0 && mc < SIZE) {
+                        const mid = board[row+dr][col+dc];
+                        if (mid !== 0 && getPlayerID(mid) !== player && board[mr][mc] === 0) {
+                            captures.push({ row: mr, col: mc, isCapture: true, captureRow: row+dr, captureCol: col+dc });
+                        }
+                    }
+                }
+            }
+            return { moves, captures };
+        }
+        
+        function hasMandatoryCapture(player) {
+            for (let r = 0; r < SIZE; r++) {
+                for (let c = 0; c < SIZE; c++) {
+                    if (getPlayerID(board[r][c]) === player && getLegalMoves(r, c).captures.length > 0) return true;
+                }
+            }
+            return false;
+        }
+
+        // เช็คผู้ชนะ
+        function checkWinCondition() {
+            let p1Pieces = 0, p2Pieces = 0;
+            let p1Moves = 0, p2Moves = 0;
+
+            for (let r = 0; r < SIZE; r++) {
+                for (let c = 0; c < SIZE; c++) {
+                    const player = getPlayerID(board[r][c]);
+                    if (player !== 0) {
+                        const { moves, captures } = getLegalMoves(r, c);
+                        const totalMoves = moves.length + captures.length;
+                        if (player === 1) { p1Pieces++; p1Moves += totalMoves; }
+                        else if (player === 2) { p2Pieces++; p2Moves += totalMoves; }
+                    }
+                }
+            }
+
+            let winner = 0;
+            if (p1Pieces === 0 || (currentPlayer === 1 && p1Moves === 0 && !hasMandatoryCapture(1))) winner = 2;
+            else if (p2Pieces === 0 || (currentPlayer === 2 && p2Moves === 0 && !hasMandatoryCapture(2))) winner = 1;
+
+            if (winner !== 0) {
+                gameOver = true;
+                playSound('win');
+                const modal = document.getElementById('gameOverModal');
+                const title = document.getElementById('winnerText');
+                
+                if (winner === 1) {
+                    title.innerText = "🦁 กริฟฟินดอร์ ชนะ!";
+                    title.style.color = "#ffcc00";
+                } else {
+                    title.innerText = "🐍 สลิธีริน ชนะ!";
+                    title.style.color = "#2ecc71";
+                }
+                modal.classList.add('show');
+                
+                // จุดพลุฉลอง
+                for(let i=0; i<5; i++) {
+                    setTimeout(() => createFireworks(canvas.width/2 + (Math.random()-0.5)*300, canvas.height/2 + (Math.random()-0.5)*300, winner === 1 ? '#ffcc00' : '#2ecc71'), i * 300);
+                }
+            }
+        }
+
+        // ✨ เอฟเฟกต์เวทมนตร์ต่างๆ
+        function createFireworks(cx, cy, color) {
+            playSound('hit');
+            for(let i = 0; i < 80; i++) {
+                const angle = Math.random() * 2 * Math.PI;
+                const speed = 2 + Math.random() * 12;
+                particles.push({
+                    x: cx, y: cy, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, 
+                    size: 2 + Math.random() * 4, alpha: 1, life: 1, maxLife: 1 + Math.random(),
+                    color: Math.random() > 0.5 ? color : '#ffffff', gravity: 0.1, type: 'star'
+                });
+            }
+        }
+
+        function createSpellSpark(cx, cy, color, count = 40) {
+            for(let i = 0; i < count; i++) {
+                const angle = Math.random() * 2 * Math.PI;
+                const speed = 2 + Math.random() * 10;
+                particles.push({
+                    x: cx, y: cy, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, 
+                    size: 1 + Math.random() * 5, alpha: 1, life: 1, maxLife: 0.6 + Math.random(),
+                    color: color, gravity: 0.15, type: 'magic'
+                });
+            }
+        }
+
+        function createPromotionEffect(cx, cy) {
+            for (let i = 0; i < 50; i++) {
+                particles.push({
+                    x: cx + (Math.random()-0.5)*40, y: cy + (Math.random()-0.5)*40,
+                    vx: (Math.random()-0.5)*2, vy: -2 - Math.random() * 6,
+                    size: 3 + Math.random() * 4, alpha: 1, life: 1, maxLife: 2,
+                    color: '#ffffff', gravity: -0.05, type: 'star'
+                });
+            }
+        }
+
+        function updateParticles() {
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                if (p.type === 'ring') {
+                    p.size += 8; 
+                    p.life -= 0.05;
+                } else {
+                    p.x += p.vx; p.y += p.vy; p.vy += p.gravity;
+                    p.life -= 0.02; 
+                }
+                p.alpha = Math.max(0, p.life / p.maxLife);
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+        }
+
+        canvas.addEventListener('click', (e) => {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            if (gameOver || activeAnim) return; 
+
+            const rect = canvas.getBoundingClientRect();
+            const col = Math.floor((e.clientX - rect.left) / (rect.width / SIZE));
+            const row = Math.floor((e.clientY - rect.top) / (rect.height / SIZE));
+
+            if (selected) {
+                const moveTarget = validMoves.find(m => m.row === row && m.col === col);
+                if (moveTarget) {
+                    activeAnim = {
+                        player: currentPlayer, pieceValue: board[selected.row][selected.col],
+                        from: { r: selected.row, c: selected.col }, to: { r: row, c: col },
+                        isCapture: moveTarget.isCapture,
+                        captureTarget: moveTarget.isCapture ? { r: moveTarget.captureRow, c: moveTarget.captureCol } : null,
+                        progress: 0
+                    };
+                    board[selected.row][selected.col] = 0;
+                    selected = null; validMoves = [];
+                    playSound('move');
+                    return;
+                }
+            }
+            if (getPlayerID(board[row][col]) === currentPlayer) {
+                const { moves, captures } = getLegalMoves(row, col);
+                const mandatory = hasMandatoryCapture(currentPlayer);
+                
+                // ถ้าไฟท์บังคับกิน ห้ามเลือกตัวที่เดินธรรมดา
+                if (mandatory && captures.length === 0) return;
+
+                let available = mandatory ? captures : [...moves, ...captures];
+                if (available.length > 0) {
+                    selected = { row, col };
+                    validMoves = available.map(m => ({ ...m, isCapture: m.captureRow !== undefined }));
+                }
+            }
+        });
+
+        function drawWizard(x, y, pieceValue, isMoving = false, attackProgress = 0) {
+            ctx.save();
+            const s = 0.8; 
+            const t = animationTime;
+            const phase = (x * 0.013 + y * 0.009);
+            
+            const isKing = (pieceValue === 3 || pieceValue === 4); 
+            const breathe = isMoving ? 0 : Math.sin(t * 3 + phase); 
+            const floatY = isKing ? Math.sin(t * 4 + phase) * 5 - 10 : Math.sin(t * 2.5 + phase) * 1.5; 
+            const flutter = Math.sin(t * 5.0 + phase) * 3; 
+            
+            const isGryffindor = (pieceValue === 1 || pieceValue === 3);
+
+            let lungeX = 0; let lungeY = 0;
+            if (attackProgress > 0) {
+                lungeX = Math.sin(attackProgress * Math.PI) * 12 * (isGryffindor ? -1 : 1); 
+                lungeY = Math.sin(attackProgress * Math.PI) * -12;
+            }
+            
+            ctx.translate(x + lungeX, y + floatY + lungeY);
+            ctx.scale(1 + breathe * 0.01, 1 - breathe * 0.01);
+
+            ctx.globalAlpha = isKing ? 0.2 : 0.35; 
+            ctx.fillStyle = '#000'; ctx.beginPath();
+            ctx.ellipse(0, 30*s - floatY, (22 + breathe*2)*s, 6*s, 0, 0, Math.PI*2); ctx.fill(); ctx.globalAlpha = 1;
+
+            const primaryColor = isGryffindor ? '#740001' : '#1a472a'; 
+            const trimColor = isGryffindor ? '#d3a625' : '#aaaaaa';    
+
+            if (isKing) {
+                ctx.shadowBlur = 20; ctx.shadowColor = trimColor;
+                ctx.fillStyle = trimColor; ctx.globalAlpha = 0.2 + Math.sin(t*8)*0.1;
+                ctx.beginPath(); ctx.arc(0, 0, 35*s, 0, Math.PI*2); ctx.fill();
+                ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+
+                ctx.strokeStyle = '#5c4033'; ctx.lineWidth = 4*s; ctx.lineCap = 'round';
+                ctx.beginPath(); ctx.moveTo(-25*s, 15*s); ctx.lineTo(35*s, 0); ctx.stroke();
+                ctx.fillStyle = '#d4a373'; ctx.beginPath();
+                ctx.moveTo(-20*s, 13*s); ctx.lineTo(-40*s + flutter, 25*s); ctx.lineTo(-40*s - flutter, 5*s); ctx.fill();
+            }
+
+            ctx.fillStyle = primaryColor;
+            ctx.beginPath(); ctx.moveTo(0, -10*s);
+            ctx.quadraticCurveTo(-20*s + flutter, 10*s, -15*s, 30*s);
+            ctx.lineTo(15*s, 30*s);
+            ctx.quadraticCurveTo(20*s - flutter, 10*s, 0, -10*s); ctx.fill();
+            
+            ctx.strokeStyle = trimColor; ctx.lineWidth = 2*s;
+            ctx.beginPath(); ctx.moveTo(-5*s, -10*s); ctx.lineTo(0, -5*s); ctx.lineTo(5*s, -10*s); ctx.stroke();
+
+            ctx.fillStyle = '#ffdfc4'; 
+            ctx.beginPath(); ctx.arc(0, -18*s, 10*s, 0, Math.PI*2); ctx.fill();
+            
+            ctx.fillStyle = isGryffindor ? '#3e2723' : '#e0e0e0'; 
+            ctx.beginPath(); ctx.arc(0, -20*s, 11*s, Math.PI, 0); ctx.fill();
+            ctx.fillRect(-11*s, -20*s, 22*s, 5*s);
+
+            ctx.fillStyle = trimColor;
+            ctx.fillRect(-8*s, -10*s, 16*s, 4*s);
+            ctx.fillStyle = primaryColor;
+            ctx.fillRect(-4*s, -10*s, 4*s, 4*s); ctx.fillRect(4*s, -10*s, 4*s, 4*s);
+            ctx.fillStyle = trimColor;
+            ctx.fillRect(5*s, -10*s, 4*s, 15*s + flutter*0.5);
+
+            ctx.strokeStyle = '#3e2723'; ctx.lineWidth = 2.5*s;
+            ctx.beginPath();
+            let wandTipX = 15*s; let wandTipY = -5*s;
+            if (attackProgress > 0) {
+                wandTipX = 35*s * (isGryffindor ? -1 : 1); 
+                wandTipY = -15*s;
+                ctx.moveTo(5*s * (isGryffindor ? -1 : 1), -10*s);
+                ctx.lineTo(wandTipX, wandTipY);
+                
+                ctx.fillStyle = isGryffindor ? '#ff3333' : '#33ff33';
+                ctx.shadowBlur = 15; ctx.shadowColor = ctx.fillStyle;
+                ctx.beginPath(); ctx.arc(wandTipX, wandTipY, 4*s, 0, Math.PI*2); ctx.fill();
+                ctx.shadowBlur = 0;
+            } else {
+                ctx.moveTo(10*s, -5*s); ctx.lineTo(20*s, -15*s - flutter*0.5);
+            }
+            ctx.stroke();
+
+            if (selected && selected.row === Math.round((y - floatY - CELL_SIZE/2) / CELL_SIZE) && selected.col === Math.round((x - lungeX - CELL_SIZE/2) / CELL_SIZE)) {
+                ctx.shadowBlur = 15; ctx.shadowColor = '#fff'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
+                ctx.beginPath(); ctx.ellipse(0, 30*s, 25*s, 8*s, 0, 0, Math.PI*2); ctx.stroke(); ctx.shadowBlur = 0;
+            }
+            ctx.restore();
+        }
+
+        function drawBoard() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.save();
+            
+            if (screenShake > 0.5) {
+                const dx = (Math.random() - 0.5) * screenShake; const dy = (Math.random() - 0.5) * screenShake;
+                ctx.translate(dx, dy); screenShake *= 0.85; 
+            }
+
+            for (let r = 0; r < SIZE; r++) {
+                for (let c = 0; c < SIZE; c++) {
+                    ctx.fillStyle = ((r + c) % 2 === 0) ? '#2c3e50' : '#1a252f';
+                    ctx.fillRect(c * CELL_SIZE, r * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+                    ctx.strokeStyle = 'rgba(255,255,255,0.02)'; ctx.lineWidth = 1;
+                    ctx.strokeRect(c * CELL_SIZE, r * CELL_SIZE, CELL_SIZE, CELL_SIZE);
+                }
+            }
+
+            // ไฮไลท์เตือนหมากที่ "ต้องกิน" (บังคับ)
+            const mandatory = hasMandatoryCapture(currentPlayer);
+            if (mandatory && !selected && !activeAnim && !gameOver) {
+                const t = animationTime;
+                document.getElementById('statusMsg').innerText = '⚠️ ไฟท์บังคับ! ต้องโจมตี';
+                document.getElementById('statusMsg').style.color = '#ff5555';
+                
+                for (let r = 0; r < SIZE; r++) {
+                    for (let c = 0; c < SIZE; c++) {
+                        if (getPlayerID(board[r][c]) === currentPlayer && getLegalMoves(r, c).captures.length > 0) {
+                            const x = c * CELL_SIZE + CELL_SIZE/2; const y = r * CELL_SIZE + CELL_SIZE/2;
+                            ctx.fillStyle = `rgba(255, 50, 50, ${0.2 + Math.abs(Math.sin(t*5))*0.3})`;
+                            ctx.beginPath(); ctx.arc(x, y, CELL_SIZE/2 - 5, 0, Math.PI*2); ctx.fill();
+                        }
+                    }
+                }
+            }
+
+            for (const move of validMoves) {
+                const x = move.col * CELL_SIZE + CELL_SIZE/2; const y = move.row * CELL_SIZE + CELL_SIZE/2;
+                ctx.fillStyle = move.isCapture ? 'rgba(255, 50, 50, 0.4)' : 'rgba(255, 204, 0, 0.3)';
+                ctx.shadowBlur = 10; ctx.shadowColor = move.isCapture ? '#ff0000' : '#ffcc00';
+                ctx.beginPath(); ctx.arc(x, y, 15, 0, Math.PI*2); ctx.fill();
+                ctx.shadowBlur = 0;
+            }
+
+            for (let r = 0; r < SIZE; r++) {
+                for (let c = 0; c < SIZE; c++) {
+                    if (board[r][c] === 0) continue;
+                    drawWizard(c * CELL_SIZE + CELL_SIZE/2, r * CELL_SIZE + CELL_SIZE/2, board[r][c]);
+                }
+            }
+
+            if (activeAnim) {
+                activeAnim.progress += 0.08; 
+                let p = Math.min(1, activeAnim.progress);
+                
+                const startX = activeAnim.from.c * CELL_SIZE + CELL_SIZE/2, startY = activeAnim.from.r * CELL_SIZE + CELL_SIZE/2;
+                const endX = activeAnim.to.c * CELL_SIZE + CELL_SIZE/2, endY = activeAnim.to.r * CELL_SIZE + CELL_SIZE/2;
+                const currX = startX + (endX - startX) * p, currY = startY + (endY - startY) * p;
+                
+                if (Math.random() > 0.4) {
+                    particles.push({
+                        x: currX + (Math.random()-0.5)*20, y: currY + 10 + (Math.random()-0.5)*20,
+                        vx: 0, vy: Math.random() * -1 - 0.5, size: 2 + Math.random()*3,
+                        alpha: 0.8, life: 1, maxLife: 1.2,
+                        color: activeAnim.player === 1 ? '#ffcc00' : '#2ecc71', gravity: 0, type: 'trail'
+                    });
+                }
+
+                let attackProg = activeAnim.isCapture && p > 0.3 && p < 0.7 ? (p-0.3)/0.4 : 0;
+                drawWizard(currX, currY, activeAnim.pieceValue, true, attackProg);
+
+                if (activeAnim.isCapture && p > 0.5 && !activeAnim.hitTriggered) {
+                    activeAnim.hitTriggered = true;
+                    board[activeAnim.captureTarget.r][activeAnim.captureTarget.c] = 0; 
+                    
+                    let spellColor = activeAnim.player === 1 ? '#ff3333' : '#33ff33';
+                    const targetX = activeAnim.captureTarget.c * CELL_SIZE + CELL_SIZE/2;
+                    const targetY = activeAnim.captureTarget.r * CELL_SIZE + CELL_SIZE/2;
+                    
+                    playSound('hit');
+                    createSpellSpark(targetX, targetY, spellColor, 60); 
+                    
+                    particles.push({
+                        x: targetX, y: targetY, vx: 0, vy: 0, size: 10, alpha: 1, life: 1, maxLife: 0.5,
+                        color: spellColor, gravity: 0, type: 'ring'
+                    });
+
+                    screenShake = 25; 
+                    document.getElementById('statusMsg').innerText = '💥 คาถากระทบเป้าหมาย!';
+                    document.getElementById('statusMsg').style.color = '#fff';
+                }
+
+                if (p >= 1) {
+                    let finalPiece = activeAnim.pieceValue;
+                    let isPromoted = false;
+                    
+                    if (activeAnim.player === 1 && activeAnim.to.r === 0 && finalPiece === 1) {
+                        finalPiece = 3; isPromoted = true; 
+                    } else if (activeAnim.player === 2 && activeAnim.to.r === SIZE - 1 && finalPiece === 2) {
+                        finalPiece = 4; isPromoted = true; 
+                    }
+                    
+                    board[activeAnim.to.r][activeAnim.to.c] = finalPiece;
+                    
+                    if (isPromoted) {
+                        playSound('promote');
+                        createPromotionEffect(endX, endY);
+                        document.getElementById('statusMsg').innerText = '🧹 ได้รับไม้กวาดวิเศษ!';
+                        screenShake = 15;
+                    }
+                    
+                    if (activeAnim.isCapture && getLegalMoves(activeAnim.to.r, activeAnim.to.c).captures.length > 0) {
+                        selected = { row: activeAnim.to.r, col: activeAnim.to.c };
+                        validMoves = getLegalMoves(selected.row, selected.col).captures.map(m => ({...m, isCapture: true}));
+                        if(!isPromoted) document.getElementById('statusMsg').innerText = '⚡ โจมตีต่อเนื่อง!';
+                    } else {
+                        currentPlayer = currentPlayer === 1 ? 2 : 1;
+                        updateTurnDisplay();
+                        if(!isPromoted && !activeAnim.isCapture) {
+                            document.getElementById('statusMsg').innerText = '🔮 วางแผนการเดิน...';
+                            document.getElementById('statusMsg').style.color = '#fff';
+                        }
+                        checkWinCondition(); // ตรวจสอบว่ามีผู้ชนะหรือยังเมื่อจบเทิร์น
+                    }
+                    activeAnim = null;
+                }
+            }
+
+            for (const p of particles) {
+                ctx.globalAlpha = p.alpha; 
+                if (p.type === 'ring') {
+                    ctx.strokeStyle = p.color;
+                    ctx.lineWidth = 6 * p.alpha;
+                    ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.stroke();
+                } else {
+                    if (p.type === 'star') {
+                        ctx.shadowBlur = 15; ctx.shadowColor = p.color;
+                    }
+                    ctx.fillStyle = p.color;
+                    ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI*2); ctx.fill();
+                    ctx.shadowBlur = 0;
+                }
+            }
+            ctx.globalAlpha = 1; ctx.restore(); 
+        }
+
+        function animate() {
+            animationTime = performance.now() / 1000;
+            updateParticles(); drawBoard(); requestAnimationFrame(animate);
+        }
+
+        document.getElementById('resetBtn').addEventListener('click', initBoard);
+        document.getElementById('playAgainBtn').addEventListener('click', initBoard);
+        
+        initBoard(); animate();
+    })();
+    </script>
+</body>
+</html>
