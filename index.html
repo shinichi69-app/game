@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>Magical Checkers: Warrior vs Mage</title>
+    <title>Magical Checkers: Warrior vs Mage (AI Edition)</title>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Prompt:wght@300;500;700&display=swap');
         
@@ -25,16 +25,18 @@
         .subtitle { font-size: 13px; color: #88aaff; margin-bottom: 8px; }
 
         .ui-panel {
-            display: flex; justify-content: space-between; align-items: center;
+            display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
             width: 100%; max-width: 480px; margin-bottom: 12px; background: rgba(0,0,0,0.6);
             padding: 10px 15px; border-radius: 12px; border: 1px solid #444;
             box-shadow: 0 5px 15px rgba(0,0,0,0.7);
             position: relative; z-index: 10;
         }
 
-        .turn-indicator { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: bold; }
+        .turn-indicator { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: bold; min-width: 120px;}
         .dot { width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 0 10px currentColor; transition: all 0.3s;}
-        .msg { font-size: 14px; color: #fff; font-weight: 300; transition: color 0.3s; }
+        .msg { font-size: 14px; color: #fff; font-weight: 300; transition: color 0.3s; flex-grow: 1; text-align: center;}
+        
+        .controls { display: flex; gap: 8px; }
 
         .btn {
             background: linear-gradient(135deg, #444, #222); border: 1px solid #666; padding: 6px 12px;
@@ -42,6 +44,7 @@
             cursor: pointer; transition: all 0.2s; font-size: 13px;
         }
         .btn:hover { transform: scale(1.05); filter: brightness(1.2); box-shadow: 0 0 10px rgba(255, 255, 255, 0.3); }
+        .btn.active { background: linear-gradient(135deg, #4488ff, #113388); border-color: #88aaff; box-shadow: 0 0 10px rgba(68, 136, 255, 0.5); }
 
         .canvas-container { 
             position: relative; 
@@ -87,7 +90,10 @@
             <span id="turnText">⚔️ นักรบดาบ</span>
         </div>
         <div class="msg" id="statusMsg">วางแผนการเดิน...</div>
-        <button class="btn" id="resetBtn">เริ่มใหม่</button>
+        <div class="controls">
+            <button class="btn active" id="aiModeBtn">🤖 สู้กับ AI</button>
+            <button class="btn" id="resetBtn">เริ่มใหม่</button>
+        </div>
     </div>
 
     <div class="canvas-container">
@@ -111,6 +117,8 @@
         let selected = null;
         let validMoves = [];
         let gameOver = false;
+        let isAIMode = true; 
+        let isAITurn = false;
         
         let animationTime = 0;
         let particles = [];
@@ -167,12 +175,12 @@
             for (let r = 0; r < SIZE; r++) {
                 for (let c = 0; c < SIZE; c++) {
                     if ((r + c) % 2 === 1) {
-                        if (r < 2) board[r][c] = 2; // จอมเวทย์ 2 แถว (8 ตัว)
-                        else if (r > 5) board[r][c] = 1; // นักรบดาบ 2 แถว (8 ตัว)
+                        if (r < 2) board[r][c] = 2; // จอมเวทย์
+                        else if (r > 5) board[r][c] = 1; // นักรบดาบ
                     }
                 }
             }
-            currentPlayer = 1; selected = null; validMoves = []; gameOver = false;
+            currentPlayer = 1; selected = null; validMoves = []; gameOver = false; isAITurn = false;
             particles = []; activeAnim = null; screenShake = 0;
             document.getElementById('gameOverModal').classList.remove('show');
             document.getElementById('statusMsg').innerText = 'วางแผนการเดิน...';
@@ -193,6 +201,7 @@
             return 0;
         }
 
+        // กติกาหมากฮอสไทย (ฮอสบินลงจอดจุดไหนก็ได้หลังตัวโดนกิน)
         function getLegalMoves(row, col) {
             const piece = board[row][col];
             if (piece === 0) return { moves: [], captures: [] };
@@ -206,18 +215,25 @@
 
             for (const [dr, dc] of directions) {
                 if (isKing) {
+                    let foundEnemy = false;
+                    let capR = -1, capC = -1;
                     let r = row + dr, c = col + dc;
+                    
                     while (r >= 0 && r < SIZE && c >= 0 && c < SIZE) {
                         const currentPiece = board[r][c];
                         if (currentPiece === 0) {
-                            moves.push({ row: r, col: c, isCapture: false });
-                        } else if (getPlayerID(currentPiece) !== player) {
-                            let landR = r + dr, landC = c + dc;
-                            if (landR >= 0 && landR < SIZE && landC >= 0 && landC < SIZE && board[landR][landC] === 0) {
-                                captures.push({ row: landR, col: landC, isCapture: true, captureRow: r, captureCol: c });
+                            if (!foundEnemy) {
+                                moves.push({ row: r, col: c, isCapture: false });
+                            } else {
+                                captures.push({ row: r, col: c, isCapture: true, captureRow: capR, captureCol: capC });
                             }
-                            break; 
-                        } else { break; }
+                        } else if (getPlayerID(currentPiece) !== player) {
+                            if (foundEnemy) break; // ห้ามข้ามหมาก 2 ตัวติด
+                            foundEnemy = true;
+                            capR = r; capC = c;
+                        } else {
+                            break; // ติดหมากฝั่งเดียวกัน
+                        }
                         r += dr; c += dc;
                     }
                 } else {
@@ -279,26 +295,83 @@
             }
         }
 
+        // ระบบ AI
+        function triggerAI() {
+            if (gameOver || currentPlayer !== 2 || !isAIMode) return;
+            isAITurn = true;
+            document.getElementById('statusMsg').innerText = 'AI กำลังร่ายมนตร์...';
+            document.getElementById('statusMsg').style.color = '#aa55ff';
+
+            setTimeout(() => {
+                if (gameOver) return;
+                
+                if (selected && validMoves.length > 0) {
+                    executeAIMove(selected.row, selected.col, validMoves);
+                    return;
+                }
+
+                let allAvailableMoves = [];
+                let mandatory = hasMandatoryCapture(2);
+
+                for (let r = 0; r < SIZE; r++) {
+                    for (let c = 0; c < SIZE; c++) {
+                        if (getPlayerID(board[r][c]) === 2) {
+                            const { moves, captures } = getLegalMoves(r, c);
+                            if (mandatory && captures.length > 0) {
+                                captures.forEach(cap => allAvailableMoves.push({from: {r, c}, to: cap}));
+                            } else if (!mandatory && moves.length > 0) {
+                                moves.forEach(m => allAvailableMoves.push({from: {r, c}, to: m}));
+                            }
+                        }
+                    }
+                }
+
+                if (allAvailableMoves.length > 0) {
+                    let chosen = allAvailableMoves[Math.floor(Math.random() * allAvailableMoves.length)];
+                    executeAIMove(chosen.from.r, chosen.from.c, [chosen.to]);
+                }
+            }, 600); 
+        }
+
+        function executeAIMove(fromR, fromC, movesList) {
+            let targetMove = movesList[Math.floor(Math.random() * movesList.length)];
+            
+            activeAnim = {
+                player: 2, pieceValue: board[fromR][fromC],
+                from: { r: fromR, c: fromC }, to: { r: targetMove.row, c: targetMove.col },
+                isCapture: targetMove.isCapture,
+                captureTarget: targetMove.isCapture ? { r: targetMove.captureRow, c: targetMove.captureCol } : null,
+                progress: 0, chargeTriggered: false, hitTriggered: false
+            };
+            board[fromR][fromC] = 0;
+            selected = null; validMoves = [];
+            playSound('move');
+        }
+
+        // เอฟเฟกต์ฉลองชัยชนะ (แก้ไขแล้ว)
         function createFireworks(cx, cy, color) {
             playSound('hit', color === '#ff5555');
-            for(let i = 0; i < 80; i++) {
+            for (let i = 0; i < 80; i++) {
                 const angle = Math.random() * 2 * Math.PI;
                 const speed = 2 + Math.random() * 12;
                 particles.push({
-                    x: cx, y: cy, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, 
+                    x: cx, y: cy, 
+                    vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, 
                     size: 2 + Math.random() * 4, alpha: 1, life: 1, maxLife: 1 + Math.random(),
                     color: Math.random() > 0.5 ? color : '#ffffff', gravity: 0.1, type: 'star'
                 });
             }
         }
 
+        // เอฟเฟกต์การโจมตี (แก้ไขแล้ว)
         function createImpactSpark(cx, cy, color, isSlash = false) {
-            for(let i = 0; i < 50; i++) {
+            for (let i = 0; i < 50; i++) {
                 const angle = Math.random() * 2 * Math.PI;
                 const speed = 2 + Math.random() * 12;
                 particles.push({
-                    x: cx, y: cy, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, 
-                    size: isSlash ? 2 + Math.random()*2 : 1 + Math.random()*5, 
+                    x: cx, y: cy, 
+                    vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, 
+                    size: isSlash ? 2 + Math.random() * 2 : 1 + Math.random() * 5, 
                     alpha: 1, life: 1, maxLife: 0.6 + Math.random(),
                     color: color, gravity: isSlash ? 0.3 : 0.1, type: isSlash ? 'slash' : 'magic'
                 });
@@ -318,7 +391,7 @@
 
         canvas.addEventListener('click', (e) => {
             if (audioCtx.state === 'suspended') audioCtx.resume();
-            if (gameOver || activeAnim) return; 
+            if (gameOver || activeAnim || isAITurn) return; 
 
             const rect = canvas.getBoundingClientRect();
             const scaleX = canvas.width / rect.width;
@@ -355,142 +428,72 @@
         });
 
         function drawPiece(x, y, pieceValue, isMoving = false, attackPhase = 0) {
-            ctx.save();
-            const s = 0.8; 
-            const t = animationTime;
-            const phase = (x * 0.013 + y * 0.009);
-            const isWarrior = (pieceValue === 1 || pieceValue === 3);
-            const isKing = (pieceValue === 3 || pieceValue === 4); 
-            
-            const breathe = isMoving ? 0 : Math.sin(t * 4 + phase); 
-            const floatY = (isKing || !isWarrior) ? Math.sin(t * 3 + phase) * 3 - 5 : 0; 
+            ctx.save(); const s = 0.8; const t = animationTime; const phase = (x * 0.013 + y * 0.009);
+            const isWarrior = (pieceValue === 1 || pieceValue === 3); const isKing = (pieceValue === 3 || pieceValue === 4); 
+            const breathe = isMoving ? 0 : Math.sin(t * 4 + phase); const floatY = (isKing || !isWarrior) ? Math.sin(t * 3 + phase) * 3 - 5 : 0; 
             const flutter = Math.sin(t * 6.0 + phase) * 4; 
             
             let lungeX = 0; let lungeY = 0;
             if (attackPhase !== 0) {
                 const dir = isWarrior ? -1 : 1; 
-                if (attackPhase > 0) {
-                    lungeX = attackPhase * 20 * dir; 
-                    lungeY = attackPhase * -15; 
-                } else if (attackPhase < 0) {
-                    lungeX = (-attackPhase) * -8 * dir; 
-                    lungeY = (-attackPhase) * -5;
-                }
+                if (attackPhase > 0) { lungeX = attackPhase * 20 * dir; lungeY = attackPhase * -15; } 
+                else if (attackPhase < 0) { lungeX = (-attackPhase) * -8 * dir; lungeY = (-attackPhase) * -5; }
             }
             
-            ctx.translate(x + lungeX, y + floatY + lungeY);
-            ctx.scale(1 + breathe * 0.01, 1 - breathe * 0.01);
-
+            ctx.translate(x + lungeX, y + floatY + lungeY); ctx.scale(1 + breathe * 0.01, 1 - breathe * 0.01);
             ctx.globalAlpha = (isKing || !isWarrior) ? 0.2 : 0.4; 
-            ctx.fillStyle = '#000'; ctx.beginPath();
-            ctx.ellipse(0, 30*s - floatY, (22 + breathe*2)*s, 6*s, 0, 0, Math.PI*2); ctx.fill(); ctx.globalAlpha = 1;
+            ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(0, 30*s - floatY, (22 + breathe*2)*s, 6*s, 0, 0, Math.PI*2); ctx.fill(); ctx.globalAlpha = 1;
 
             if (isWarrior) {
                 if (isKing) {
-                    ctx.shadowBlur = 20; ctx.shadowColor = '#f1c40f';
-                    ctx.fillStyle = '#f1c40f'; ctx.globalAlpha = 0.2 + Math.sin(t*8)*0.1;
-                    ctx.beginPath(); ctx.arc(0, 5*s, 35*s, 0, Math.PI*2); ctx.fill();
-                    ctx.globalAlpha = 1; ctx.shadowBlur = 0;
+                    ctx.shadowBlur = 20; ctx.shadowColor = '#f1c40f'; ctx.fillStyle = '#f1c40f'; ctx.globalAlpha = 0.2 + Math.sin(t*8)*0.1;
+                    ctx.beginPath(); ctx.arc(0, 5*s, 35*s, 0, Math.PI*2); ctx.fill(); ctx.globalAlpha = 1; ctx.shadowBlur = 0;
                 }
-
-                ctx.fillStyle = '#c0392b'; 
-                ctx.beginPath(); ctx.moveTo(-10*s, -10*s);
-                ctx.lineTo(-25*s + flutter, 25*s); ctx.lineTo(25*s - flutter, 25*s);
-                ctx.lineTo(10*s, -10*s); ctx.fill();
-
-                ctx.fillStyle = isKing ? '#d4af37' : '#95a5a6'; 
-                ctx.fillRect(-12*s, -5*s, 24*s, 25*s);
+                ctx.fillStyle = '#c0392b'; ctx.beginPath(); ctx.moveTo(-10*s, -10*s); ctx.lineTo(-25*s + flutter, 25*s); ctx.lineTo(25*s - flutter, 25*s); ctx.lineTo(10*s, -10*s); ctx.fill();
+                ctx.fillStyle = isKing ? '#d4af37' : '#95a5a6'; ctx.fillRect(-12*s, -5*s, 24*s, 25*s);
                 ctx.fillStyle = '#2c3e50'; ctx.fillRect(-12*s, 10*s, 24*s, 4*s);
                 ctx.fillStyle = '#7f8c8d'; ctx.fillRect(-8*s, -5*s, 16*s, 10*s);
-
-                ctx.fillStyle = isKing ? '#f1c40f' : '#bdc3c7'; 
-                ctx.beginPath(); ctx.arc(0, -15*s, 12*s, 0, Math.PI*2); ctx.fill();
+                ctx.fillStyle = isKing ? '#f1c40f' : '#bdc3c7'; ctx.beginPath(); ctx.arc(0, -15*s, 12*s, 0, Math.PI*2); ctx.fill();
                 ctx.fillStyle = '#111'; ctx.fillRect(-6*s, -18*s, 12*s, 4*s);
                 if(isKing) { ctx.fillStyle = '#e74c3c'; ctx.fillRect(-2*s, -24*s, 4*s, 8*s); }
-
-                ctx.save();
-                ctx.translate(-5*s, -2*s); 
+                ctx.save(); ctx.translate(-5*s, -2*s); 
                 let armRot = -Math.PI/6; 
-                if (attackPhase < 0) {
-                    armRot += attackPhase * (Math.PI/2.5); 
-                } else if (attackPhase > 0) {
-                    armRot -= attackPhase * (Math.PI/1.2); 
-                }
+                if (attackPhase < 0) armRot += attackPhase * (Math.PI/2.5); else if (attackPhase > 0) armRot -= attackPhase * (Math.PI/1.2); 
                 ctx.rotate(armRot);
-                
-                ctx.fillStyle = isKing ? '#d4af37' : '#95a5a6'; ctx.fillRect(-4*s, 0, 8*s, 15*s); 
-                ctx.translate(0, 15*s);
-                ctx.fillStyle = '#f1c40f'; ctx.fillRect(-2*s, 0, 4*s, 8*s); 
-                ctx.fillRect(-8*s, 8*s, 16*s, 4*s); 
-                
+                ctx.fillStyle = isKing ? '#d4af37' : '#95a5a6'; ctx.fillRect(-4*s, 0, 8*s, 15*s); ctx.translate(0, 15*s);
+                ctx.fillStyle = '#f1c40f'; ctx.fillRect(-2*s, 0, 4*s, 8*s); ctx.fillRect(-8*s, 8*s, 16*s, 4*s); 
                 ctx.fillStyle = isKing ? '#fffbe0' : '#ecf0f1'; 
                 if(isKing || attackPhase < 0) { ctx.shadowBlur = 15; ctx.shadowColor = attackPhase < 0 ? '#ff5555' : '#f1c40f'; }
-                ctx.beginPath(); ctx.moveTo(-4*s, 12*s); ctx.lineTo(4*s, 12*s); 
-                ctx.lineTo(0, isKing ? 45*s : 35*s); ctx.fill(); ctx.shadowBlur = 0;
-                ctx.restore();
-
+                ctx.beginPath(); ctx.moveTo(-4*s, 12*s); ctx.lineTo(4*s, 12*s); ctx.lineTo(0, isKing ? 45*s : 35*s); ctx.fill(); ctx.shadowBlur = 0; ctx.restore();
             } else {
                 if (isKing) {
                     ctx.save(); ctx.translate(0, 25*s); ctx.scale(1, 0.3); ctx.rotate(t * 2);
                     ctx.strokeStyle = '#00ffff'; ctx.lineWidth = 3*s; ctx.shadowBlur = 15; ctx.shadowColor = '#00ffff';
                     ctx.beginPath(); ctx.arc(0, 0, 30*s, 0, Math.PI*2); ctx.stroke();
-                    ctx.strokeRect(-15*s, -15*s, 30*s, 30*s);
-                    ctx.rotate(Math.PI/4); ctx.strokeRect(-15*s, -15*s, 30*s, 30*s); ctx.restore();
+                    ctx.strokeRect(-15*s, -15*s, 30*s, 30*s); ctx.rotate(Math.PI/4); ctx.strokeRect(-15*s, -15*s, 30*s, 30*s); ctx.restore();
                 }
-
-                const robeColor = isKing ? '#2980b9' : '#1f3a93';
-                const trimColor = isKing ? '#f1c40f' : '#88aaff';
-                ctx.fillStyle = robeColor; ctx.beginPath(); ctx.moveTo(0, -15*s);
-                ctx.quadraticCurveTo(-22*s + flutter, 10*s, -18*s, 28*s); ctx.lineTo(18*s, 28*s);
-                ctx.quadraticCurveTo(22*s - flutter, 10*s, 0, -15*s); ctx.fill();
-                ctx.strokeStyle = trimColor; ctx.lineWidth = 2*s;
-                ctx.beginPath(); ctx.moveTo(-6*s, -15*s); ctx.lineTo(0, -5*s); ctx.lineTo(6*s, -15*s); ctx.stroke();
-
+                const robeColor = isKing ? '#2980b9' : '#1f3a93'; const trimColor = isKing ? '#f1c40f' : '#88aaff';
+                ctx.fillStyle = robeColor; ctx.beginPath(); ctx.moveTo(0, -15*s); ctx.quadraticCurveTo(-22*s + flutter, 10*s, -18*s, 28*s); ctx.lineTo(18*s, 28*s); ctx.quadraticCurveTo(22*s - flutter, 10*s, 0, -15*s); ctx.fill();
+                ctx.strokeStyle = trimColor; ctx.lineWidth = 2*s; ctx.beginPath(); ctx.moveTo(-6*s, -15*s); ctx.lineTo(0, -5*s); ctx.lineTo(6*s, -15*s); ctx.stroke();
                 ctx.fillStyle = '#ffdfc4'; ctx.beginPath(); ctx.arc(0, -18*s, 9*s, 0, Math.PI*2); ctx.fill();
                 ctx.fillStyle = '#ecf0f1'; ctx.fillRect(-9*s, -15*s, 18*s, 5*s); 
                 if(isKing) { ctx.beginPath(); ctx.moveTo(-6*s, -10*s); ctx.lineTo(6*s, -10*s); ctx.lineTo(0, 5*s); ctx.fill(); }
-
-                ctx.fillStyle = robeColor;
-                ctx.beginPath(); ctx.moveTo(-15*s, -24*s); ctx.lineTo(15*s, -24*s); ctx.lineTo(0, -45*s + flutter*0.5); ctx.fill();
+                ctx.fillStyle = robeColor; ctx.beginPath(); ctx.moveTo(-15*s, -24*s); ctx.lineTo(15*s, -24*s); ctx.lineTo(0, -45*s + flutter*0.5); ctx.fill();
                 ctx.fillRect(-20*s, -24*s, 40*s, 4*s);
                 if (isKing) { ctx.fillStyle = '#f1c40f'; ctx.beginPath(); ctx.arc(0, -35*s, 3*s, 0, Math.PI*2); ctx.fill(); }
-
-                ctx.save();
-                ctx.translate(5*s, -5*s);
-                let staffRot = Math.PI/8; 
-                let charge = 0;
-                
-                if (attackPhase < 0) {
-                    staffRot -= attackPhase * (Math.PI/3); 
-                    charge = -attackPhase; 
-                } else if (attackPhase > 0) {
-                    staffRot += attackPhase * (Math.PI/3.5); 
-                }
+                ctx.save(); ctx.translate(5*s, -5*s);
+                let staffRot = Math.PI/8; let charge = 0;
+                if (attackPhase < 0) { staffRot -= attackPhase * (Math.PI/3); charge = -attackPhase; } else if (attackPhase > 0) staffRot += attackPhase * (Math.PI/3.5); 
                 ctx.rotate(staffRot);
-                
                 ctx.fillStyle = '#5c4033'; ctx.fillRect(-2*s, -25*s, 4*s, 45*s);
-                
-                let staffTipY = -25*s;
-                ctx.fillStyle = isKing ? '#f1c40f' : '#00ffff';
-                ctx.shadowBlur = 10; ctx.shadowColor = ctx.fillStyle;
+                let staffTipY = -25*s; ctx.fillStyle = isKing ? '#f1c40f' : '#00ffff'; ctx.shadowBlur = 10; ctx.shadowColor = ctx.fillStyle;
                 ctx.beginPath(); ctx.arc(0, staffTipY, isKing ? 6*s : 4*s, 0, Math.PI*2); ctx.fill();
-                
-                if (charge > 0) {
-                    ctx.fillStyle = isKing ? `rgba(241, 196, 15, ${charge})` : `rgba(0, 255, 255, ${charge})`;
-                    ctx.beginPath(); ctx.arc(0, staffTipY, (10 + charge*15)*s, 0, Math.PI*2); ctx.fill();
-                    ctx.fillStyle = '#ffffff';
-                    ctx.beginPath(); ctx.arc(0, staffTipY, (4 + charge*6)*s, 0, Math.PI*2); ctx.fill();
-                }
-                if (attackPhase > 0) {
-                    ctx.fillStyle = '#00ffff';
-                    ctx.beginPath(); ctx.arc(0, staffTipY - 10*s, 8*s * attackPhase, 0, Math.PI*2); ctx.fill();
-                }
+                if (charge > 0) { ctx.fillStyle = isKing ? `rgba(241, 196, 15, ${charge})` : `rgba(0, 255, 255, ${charge})`; ctx.beginPath(); ctx.arc(0, staffTipY, (10 + charge*15)*s, 0, Math.PI*2); ctx.fill(); ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, staffTipY, (4 + charge*6)*s, 0, Math.PI*2); ctx.fill(); }
+                if (attackPhase > 0) { ctx.fillStyle = '#00ffff'; ctx.beginPath(); ctx.arc(0, staffTipY - 10*s, 8*s * attackPhase, 0, Math.PI*2); ctx.fill(); }
                 ctx.shadowBlur = 0; ctx.restore();
             }
-
             if (selected && selected.row === Math.round((y - floatY - lungeY - CELL_SIZE/2) / CELL_SIZE) && selected.col === Math.round((x - lungeX - CELL_SIZE/2) / CELL_SIZE)) {
-                ctx.shadowBlur = 15; ctx.shadowColor = '#fff'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3;
-                ctx.beginPath(); ctx.ellipse(0, 30*s, 25*s, 8*s, 0, 0, Math.PI*2); ctx.stroke(); ctx.shadowBlur = 0;
+                ctx.shadowBlur = 15; ctx.shadowColor = '#fff'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(0, 30*s, 25*s, 8*s, 0, 0, Math.PI*2); ctx.stroke(); ctx.shadowBlur = 0;
             }
             ctx.restore();
         }
@@ -514,7 +517,7 @@
             }
 
             const mandatory = hasMandatoryCapture(currentPlayer);
-            if (mandatory && !selected && !activeAnim && !gameOver) {
+            if (mandatory && !selected && !activeAnim && !gameOver && (!isAITurn)) {
                 const t = animationTime;
                 document.getElementById('statusMsg').innerText = '⚠️ ต้องโจมตีศัตรู!';
                 document.getElementById('statusMsg').style.color = '#ff5555';
@@ -564,14 +567,10 @@
                     if (p > 0.1 && p <= 0.35) {
                         attackPhase = -((p - 0.1) / 0.25); 
                         if (!activeAnim.chargeTriggered && p > 0.15) {
-                            activeAnim.chargeTriggered = true;
-                            playSound('charge', isWarrior);
+                            activeAnim.chargeTriggered = true; playSound('charge', isWarrior);
                         }
-                    } else if (p > 0.35 && p <= 0.5) {
-                        attackPhase = -1 + ((p - 0.35) / 0.15) * 2; 
-                    } else if (p > 0.5 && p <= 0.7) {
-                        attackPhase = 1 - ((p - 0.5) / 0.2); 
-                    }
+                    } else if (p > 0.35 && p <= 0.5) { attackPhase = -1 + ((p - 0.35) / 0.15) * 2; } 
+                    else if (p > 0.5 && p <= 0.7) { attackPhase = 1 - ((p - 0.5) / 0.2); }
                 }
 
                 drawPiece(currX, currY, activeAnim.pieceValue, true, attackPhase);
@@ -579,7 +578,6 @@
                 if (activeAnim.isCapture && p > 0.5 && !activeAnim.hitTriggered) {
                     activeAnim.hitTriggered = true;
                     board[activeAnim.captureTarget.r][activeAnim.captureTarget.c] = 0; 
-                    
                     const targetX = activeAnim.captureTarget.c * CELL_SIZE + CELL_SIZE/2;
                     const targetY = activeAnim.captureTarget.r * CELL_SIZE + CELL_SIZE/2;
                     
@@ -611,17 +609,23 @@
                         screenShake = 15;
                     }
                     
-                    if (activeAnim.isCapture && getLegalMoves(activeAnim.to.r, activeAnim.to.c).captures.length > 0) {
+                    if (!isPromoted && activeAnim.isCapture && getLegalMoves(activeAnim.to.r, activeAnim.to.c).captures.length > 0) {
                         selected = { row: activeAnim.to.r, col: activeAnim.to.c };
                         validMoves = getLegalMoves(selected.row, selected.col).captures.map(m => ({...m, isCapture: true}));
-                        if(!isPromoted) document.getElementById('statusMsg').innerText = '⚡ โจมตีต่อเนื่อง!';
+                        document.getElementById('statusMsg').innerText = '⚡ โจมตีต่อเนื่อง!';
+                        
+                        activeAnim = null;
+                        if (isAIMode && currentPlayer === 2) { triggerAI(); }
                     } else {
                         currentPlayer = currentPlayer === 1 ? 2 : 1;
+                        isAITurn = false;
                         updateTurnDisplay();
                         if(!isPromoted && !activeAnim.isCapture) { document.getElementById('statusMsg').innerText = 'วางแผนการเดิน...'; document.getElementById('statusMsg').style.color = '#fff'; }
+                        activeAnim = null;
                         checkWinCondition(); 
+                        
+                        if (!gameOver && currentPlayer === 2 && isAIMode) { triggerAI(); }
                     }
-                    activeAnim = null;
                 }
             }
 
@@ -645,6 +649,13 @@
             animationTime = performance.now() / 1000;
             updateParticles(); drawBoard(); requestAnimationFrame(animate);
         }
+
+        document.getElementById('aiModeBtn').addEventListener('click', (e) => {
+            isAIMode = !isAIMode;
+            e.target.classList.toggle('active', isAIMode);
+            e.target.innerText = isAIMode ? '🤖 สู้กับ AI' : '👥 เล่นสองคน';
+            if (isAIMode && currentPlayer === 2 && !gameOver) triggerAI();
+        });
 
         document.getElementById('resetBtn').addEventListener('click', initBoard);
         document.getElementById('playAgainBtn').addEventListener('click', initBoard);
